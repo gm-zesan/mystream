@@ -20,7 +20,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Channel } from './types';
 import { CHANNELS, CATEGORIES } from './data/channels';
 import Header from './components/Header';
-import CategoryFilterBar from './components/CategoryFilterBar';
 import ChannelCard from './components/ChannelCard';
 import HlsPlayer from './components/HlsPlayer';
 
@@ -197,7 +196,10 @@ export default function App() {
       <Header 
         searchQuery={searchQuery} 
         onSearchChange={setSearchQuery} 
+        categories={CATEGORIES}
         activeCategory={activeCategory} 
+        onSelectCategory={setActiveCategory}
+        channelCountMap={channelCountMap}
       />
 
       {/* Main Container */}
@@ -207,25 +209,19 @@ export default function App() {
         {currentRoute.name === 'home' && (
           <div className="flex flex-col gap-6" id="home-view-container">
             
-            {/* Category selection and Custom Stream link activator trigger bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-2">
-              <div className="flex-1">
-                <CategoryFilterBar 
-                  categories={CATEGORIES} 
-                  activeCategory={activeCategory} 
-                  onSelectCategory={setActiveCategory}
-                  channelCountMap={channelCountMap}
-                />
-              </div>
-
+            {/* Custom Stream Import Banner/Control row */}
+            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+              <h2 className="text-sm font-mono tracking-widest text-zinc-500 uppercase">
+                Browse Live Channels
+              </h2>
               {/* Add custom channel button */}
               <button
                 onClick={() => setShowAddCustomModal(true)}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 bg-red-600/15 hover:bg-red-600 text-[#ff3b3b] hover:text-white font-bold rounded-xl border border-red-500/20 hover:border-red-600 transition-all duration-300 shadow-lg cursor-pointer"
+                className="flex items-center justify-center gap-2 px-4 py-2 bg-red-600/10 hover:bg-red-600 text-red-500 hover:text-white font-bold text-xs rounded-xl border border-red-500/20 hover:border-red-600 transition-all duration-300 cursor-pointer"
                 id="add-custom-stream-btn"
               >
-                <Plus className="w-4 h-4" />
-                <span>Import Link (M3U8)</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Import M3U8</span>
               </button>
             </div>
 
@@ -354,11 +350,6 @@ export default function App() {
                 <ChevronLeft className="w-4 h-4" />
                 Back to Live Grid
               </button>
-
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                <span className="text-xs font-mono text-zinc-400 uppercase tracking-widest">Tune Mode Connection</span>
-              </div>
             </div>
 
             {/* Main Cinema layout grid */}

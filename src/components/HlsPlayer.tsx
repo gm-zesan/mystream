@@ -327,8 +327,7 @@ export default function HlsPlayer({
             <div className="absolute inset-0 border-4 border-red-600/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-t-red-600 rounded-full animate-spin"></div>
           </div>
-          <p className="text-zinc-400 font-medium text-sm animate-pulse tracking-wide">Connecting Live Stream...</p>
-          <p className="text-zinc-600 text-xs mt-1 font-mono">{channel.name} • Fetching segments</p>
+          <p className="text-zinc-400 font-medium text-sm animate-pulse tracking-wide">Connecting Live stream</p>
         </div>
       )}
 
