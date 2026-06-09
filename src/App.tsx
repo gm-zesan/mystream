@@ -18,10 +18,12 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Channel } from './types';
-import { CHANNELS, CATEGORIES } from './data/channels';
+import { CHANNELS } from './data/channels';
 import Header from './components/Header';
 import ChannelCard from './components/ChannelCard';
 import HlsPlayer from './components/HlsPlayer';
+import { parseM3UPlaylist } from './utils/m3uParser';
+import { PLAYLIST_PRESETS, PlaylistPreset } from './data/playlistPresets';
 
 export default function App() {
   // App navigation state using window hash simulation
@@ -30,6 +32,12 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [showAddCustomModal, setShowAddCustomModal] = useState(false);
+
+  // M3U Playlist States
+  const [activePlaylistId, setActivePlaylistId] = useState<string>('mystrim-custom');
+  const [playlistChannels, setPlaylistChannels] = useState<Channel[]>([]);
+  const [isLoadingPlaylist, setIsLoadingPlaylist] = useState<boolean>(false);
+  const [playlistError, setPlaylistError] = useState<string>('');
 
   // Custom User Channels via LocalStorage persistence
   const [customChannels, setCustomChannels] = useState<Channel[]>(() => {
@@ -40,6 +48,42 @@ export default function App() {
       return [];
     }
   });
+
+  // Action to fetch and parse external playlist URLs
+  const loadPlaylist = async (url: string, presetId: string) => {
+    setIsLoadingPlaylist(true);
+    setPlaylistError('');
+    setActivePlaylistId(presetId);
+    setActiveCategory('All'); // Reset category filters to All channels
+    setSearchQuery('');       // Reset current search
+
+    if (url === 'local' || presetId === 'mystrim-custom') {
+      setPlaylistChannels([]);
+      setIsLoadingPlaylist(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to load playlist: HTTP ${response.status}`);
+      }
+      const text = await response.text();
+      const parsed = parseM3UPlaylist(text);
+      if (parsed.length === 0) {
+        throw new Error('No valid live stream channels found in this playlist.');
+      }
+      setPlaylistChannels(parsed);
+    } catch (err: any) {
+      console.error(err);
+      setPlaylistError(err?.message || 'Could not reach streaming playlist.');
+      // Auto fall back to default
+      setActivePlaylistId('mystrim-custom');
+      setPlaylistChannels([]);
+    } finally {
+      setIsLoadingPlaylist(false);
+    }
+  };
 
   // New Custom Channel State Form
   const [newChannelForm, setNewChannelForm] = useState({
@@ -72,17 +116,45 @@ export default function App() {
 
   // Filter and compile complete active channels list
   const allChannels = useMemo(() => {
-    return [...CHANNELS, ...customChannels];
-  }, [customChannels]);
+    if (activePlaylistId === 'mystrim-custom') {
+      return [...CHANNELS, ...customChannels];
+    }
+    return playlistChannels;
+  }, [activePlaylistId, playlistChannels, customChannels]);
+
+  // Compute dynamic categories based on content of selected playlist
+  const activeCategories = useMemo(() => {
+    if (activePlaylistId === 'mystrim-custom') {
+      return ['All', 'Sports', 'News', 'Movies', 'Kids'] as const;
+    }
+
+    // Capture unique categories present, sort them alphabetically
+    const cats = new Set<string>();
+    allChannels.forEach(ch => {
+      if (ch.category) {
+        // Just take short nice visual words
+        const formatted = ch.category.trim();
+        if (formatted.length > 0 && formatted.length < 20) {
+          cats.add(formatted);
+        }
+      }
+    });
+
+    const list = Array.from(cats).sort();
+    // Maximum 8 categories for elegant display space
+    return ['All', ...list.slice(0, 8)];
+  }, [activePlaylistId, allChannels]);
 
   // Dynamic lists mapping counts to category pill badges
   const channelCountMap = useMemo(() => {
     const counts: Record<string, number> = { All: allChannels.length };
     allChannels.forEach(ch => {
+      // For remote playlists, find closest matching category in our displayed top list or brand as Other
+      const cat = activeCategories.includes(ch.category) ? ch.category : 'Other';
       counts[ch.category] = (counts[ch.category] || 0) + 1;
     });
     return counts;
-  }, [allChannels]);
+  }, [allChannels, activeCategories]);
 
   // Filter channels according to category and search query
   const filteredChannels = useMemo(() => {
@@ -114,7 +186,7 @@ export default function App() {
 
   // Popular channel on top of the home page lists
   const featuredChannel = useMemo(() => {
-    return allChannels[0]; // Red Bull TV by default
+    return allChannels[0] || null;
   }, [allChannels]);
 
   // Add Custom Channel to localStorage and list state
@@ -196,10 +268,14 @@ export default function App() {
       <Header 
         searchQuery={searchQuery} 
         onSearchChange={setSearchQuery} 
-        categories={CATEGORIES}
+        categories={activeCategories}
         activeCategory={activeCategory} 
         onSelectCategory={setActiveCategory}
         channelCountMap={channelCountMap}
+        activePlaylistId={activePlaylistId}
+        onSelectPlaylistPreset={(preset) => loadPlaylist(preset.url, preset.id)}
+        isLoadingPlaylist={isLoadingPlaylist}
+        onLoadCustomPlaylistUrl={(url) => loadPlaylist(url, 'custom-m3u-url')}
       />
 
       {/* Main Container */}
@@ -225,8 +301,34 @@ export default function App() {
               </button>
             </div>
 
-            {/* Featured Hero Banner: Shows only if search & category filters are cleared */}
-            {!searchQuery && activeCategory === 'All' && featuredChannel && (
+            {/* Playlist Loading State Spinner */}
+            {isLoadingPlaylist && (
+              <div className="flex flex-col items-center justify-center p-16 bg-white/[0.02] rounded-3xl border border-white/5 text-center gap-3 animate-pulse">
+                <div className="relative w-10 h-10">
+                  <div className="absolute inset-0 border-4 border-red-500/25 rounded-full" />
+                  <div className="absolute inset-0 border-4 border-t-red-500 rounded-full animate-spin" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Importing Live Playlist</h3>
+                  <p className="text-xs text-zinc-500 mt-1 max-w-xs leading-relaxed mx-auto">
+                    Connecting to the public M3U server and building the live channel database.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Playlist Fetching Error Notification */}
+            {playlistError && (
+              <div className="flex items-center gap-3 p-4 bg-red-600/10 border border-red-500/20 text-red-500 text-xs font-bold rounded-2xl shadow-lg">
+                <span>⚠️ {playlistError} Defaulted to built-in list.</span>
+                <button onClick={() => setPlaylistError('')} className="ml-auto text-zinc-400 hover:text-white text-xs font-bold px-2 py-1 bg-white/5 rounded-lg">
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* Featured Hero Banner: Shows only if search & category filters are cleared and no loading active */}
+            {!isLoadingPlaylist && !searchQuery && activeCategory === 'All' && featuredChannel && (
               <motion.div 
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -283,56 +385,58 @@ export default function App() {
             )}
 
             {/* Grid of Channels */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-extrabold tracking-wide text-white uppercase flex items-center gap-2">
-                  <Radio className="w-5 h-5 text-red-500 animate-pulse" />
-                  {activeCategory === 'All' ? 'Complete Live Grid' : `${activeCategory} Streams`}
-                  <span className="text-xs text-zinc-500 font-mono font-normal tracking-normal lowercase">
-                    ({filteredChannels.length} in view)
-                  </span>
-                </h2>
-              </div>
+            {!isLoadingPlaylist && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-extrabold tracking-wide text-white uppercase flex items-center gap-2">
+                    <Radio className="w-5 h-5 text-red-500 animate-pulse" />
+                    {activeCategory === 'All' ? 'Complete Live Grid' : `${activeCategory} Streams`}
+                    <span className="text-xs text-zinc-500 font-mono font-normal tracking-normal lowercase">
+                      ({filteredChannels.length} in view)
+                    </span>
+                  </h2>
+                </div>
 
-              {filteredChannels.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="channels-grid">
-                  <AnimatePresence mode="popLayout">
-                    {filteredChannels.map((channel, idx) => (
-                      <div key={channel.id} className="relative group">
-                        <ChannelCard channel={channel} onClick={handleChannelClick} />
-                        
-                        {/* If it is a custom channel, show a delete trigger button in the upper-right corner */}
-                        {customChannels.some(cc => cc.id === channel.id) && (
-                          <button
-                            onClick={(e) => handleRemoveCustomChannel(channel.id, e)}
-                            title="Delete custom channel"
-                            className="absolute top-14 right-3 z-30 p-2 bg-black/80 hover:bg-black border border-white/10 hover:border-red-500 text-zinc-400 hover:text-red-500 rounded-lg shadow transition-all duration-200"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center p-12 bg-white/2 rounded-2xl border border-dashed border-white/10 text-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-500">
-                    <Search className="w-6 h-6" />
+                {filteredChannels.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="channels-grid">
+                    <AnimatePresence mode="popLayout">
+                      {filteredChannels.map((channel, idx) => (
+                        <div key={channel.id} className="relative group">
+                          <ChannelCard channel={channel} onClick={handleChannelClick} />
+                          
+                          {/* If it is a custom channel, show a delete trigger button in the upper-right corner */}
+                          {customChannels.some(cc => cc.id === channel.id) && (
+                            <button
+                              onClick={(e) => handleRemoveCustomChannel(channel.id, e)}
+                              title="Delete custom channel"
+                              className="absolute top-14 right-3 z-30 p-2 bg-black/80 hover:bg-black border border-white/10 hover:border-red-500 text-zinc-400 hover:text-red-500 rounded-lg shadow transition-all duration-200"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </AnimatePresence>
                   </div>
-                  <div>
-                    <h3 className="text-white font-bold">No streams found</h3>
-                    <p className="text-zinc-500 text-sm mt-0.5">We couldn't locate any channels matching your active filters or query.</p>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-12 bg-white/2 rounded-2xl border border-dashed border-white/10 text-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-500">
+                      <Search className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-white font-bold">No streams found</h3>
+                      <p className="text-zinc-500 text-sm mt-0.5">We couldn't locate any channels matching your active filters or query.</p>
+                    </div>
+                    <button 
+                      onClick={handleResetSearchAndFilters}
+                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-lg transition-all"
+                    >
+                      Reset Grid filters
+                    </button>
                   </div>
-                  <button 
-                    onClick={handleResetSearchAndFilters}
-                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-lg transition-all"
-                  >
-                    Reset Grid filters
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -437,7 +541,7 @@ export default function App() {
                 <div className="mt-4 border-t border-white/5 pt-4 flex flex-col gap-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">All Other Categories</h4>
                   <div className="flex flex-wrap gap-1.5">
-                    {CATEGORIES.filter(cat => cat !== 'All' && cat !== activeChannel.category).map(cat => (
+                    {activeCategories.filter(cat => cat !== 'All' && cat !== activeChannel.category).map(cat => (
                       <button
                         key={cat}
                         onClick={() => {
