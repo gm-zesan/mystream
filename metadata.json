@@ -1,0 +1,6 @@
+{
+  "name": "MyStrim",
+  "description": "A premium, dark-themed IPTV web application utilizing high-performance HLS streaming with instant channel switching and fluid category filters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
