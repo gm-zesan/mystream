@@ -23,6 +23,7 @@ import Header from './components/Header';
 import ChannelCard from './components/ChannelCard';
 import HlsPlayer from './components/HlsPlayer';
 import { parseM3UPlaylist } from './utils/m3uParser';
+import { fetchIptvOrgLiveDatabase } from './utils/iptvOrgJoiner';
 import { PLAYLIST_PRESETS, PlaylistPreset } from './data/playlistPresets';
 
 export default function App() {
@@ -60,6 +61,24 @@ export default function App() {
     if (url === 'local' || presetId === 'mystrim-custom') {
       setPlaylistChannels([]);
       setIsLoadingPlaylist(false);
+      return;
+    }
+
+    if (url === 'api' || presetId === 'iptvorg-database') {
+      try {
+        const parsed = await fetchIptvOrgLiveDatabase();
+        if (parsed.length === 0) {
+          throw new Error('No valid live stream channels found in the IPTV-org database.');
+        }
+        setPlaylistChannels(parsed);
+      } catch (err: any) {
+        console.error(err);
+        setPlaylistError('Failed to fetch/integrate IPTV-org APIs: ' + (err?.message || 'Connection failed'));
+        setActivePlaylistId('mystrim-custom');
+        setPlaylistChannels([]);
+      } finally {
+        setIsLoadingPlaylist(false);
+      }
       return;
     }
 
@@ -149,12 +168,11 @@ export default function App() {
   const channelCountMap = useMemo(() => {
     const counts: Record<string, number> = { All: allChannels.length };
     allChannels.forEach(ch => {
-      // For remote playlists, find closest matching category in our displayed top list or brand as Other
-      const cat = activeCategories.includes(ch.category) ? ch.category : 'Other';
-      counts[ch.category] = (counts[ch.category] || 0) + 1;
+      const cat = ch.category || 'General';
+      counts[cat] = (counts[cat] || 0) + 1;
     });
     return counts;
-  }, [allChannels, activeCategories]);
+  }, [allChannels]);
 
   // Filter channels according to category and search query
   const filteredChannels = useMemo(() => {

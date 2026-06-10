@@ -15,6 +15,20 @@ export const PLAYLIST_PRESETS: PlaylistPreset[] = [
     icon: 'Radio'
   },
   {
+    id: 'iptvorg-database',
+    name: 'IPTV-org Live Database (APIs)',
+    description: 'Real-time JSON database integration using streams, channels, logos, and categories APIs combined.',
+    url: 'api',
+    icon: 'Tv'
+  },
+  {
+    id: 'freetv-worldwide',
+    name: 'Free-TV Worldwide',
+    description: '1000+ Free public live TV channels curated dynamically from the global Free-TV GitHub community.',
+    url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8',
+    icon: 'Tv'
+  },
+  {
     id: 'iptv-news',
     name: 'Global News Feed',
     description: 'Curated 24/7 International News broadcasters from France 24, BBC, DW, NHK Japan, and Al Jazeera.',

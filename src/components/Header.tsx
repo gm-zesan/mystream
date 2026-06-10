@@ -34,6 +34,8 @@ const getCategoryIcon = (category: string) => {
   switch (category) {
     case 'All':
       return <LayoutGrid className="w-3.5 h-3.5" />;
+    case 'Demo':
+      return <Radio className="w-3.5 h-3.5 text-red-500 animate-pulse" />;
     case 'Sports':
       return <Trophy className="w-3.5 h-3.5" />;
     case 'News':

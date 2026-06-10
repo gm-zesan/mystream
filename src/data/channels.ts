@@ -2,6 +2,28 @@ import { Channel } from '../types';
 
 export const CHANNELS: Channel[] = [
   {
+    id: 'demo-channel-1',
+    name: 'Demo Channel 1',
+    category: 'Demo',
+    logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=120&auto=format&fit=crop&q=80',
+    url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    description: 'High-quality live demo HLS stream 1. Optimized for modern video player integration and low latency testing.',
+    views: '250.4K',
+    quality: 'Full HD',
+    country: 'Global'
+  },
+  {
+    id: 'demo-channel-2',
+    name: 'Demo Channel 2',
+    category: 'Demo',
+    logo: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=120&auto=format&fit=crop&q=80',
+    url: 'https://test-streams.mux.dev/test_001/stream.m3u8',
+    description: 'High-quality live demo HLS stream 2. Direct streaming test harness channel for fast container performance.',
+    views: '185.2K',
+    quality: 'HD',
+    country: 'Global'
+  },
+  {
     id: 'red-bull-tv',
     name: 'Red Bull TV',
     category: 'Sports',
@@ -113,4 +135,4 @@ export const CHANNELS: Channel[] = [
   }
 ];
 
-export const CATEGORIES = ['All', 'Sports', 'News', 'Movies', 'Kids'] as const;
+export const CATEGORIES = ['All', 'Demo', 'Sports', 'News', 'Movies', 'Kids'] as const;
